@@ -1,0 +1,151 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --pitch-dark: #04140c;
+  --pitch-deep: #0a2416;
+  --gold: #d4af37;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Cairo', system-ui, sans-serif;
+  background-color: #04140c;
+  color: #f2f7f4;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: 'Rakkas', 'Cairo', serif;
+}
+
+/* ===== Animations ===== */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.7); }
+  70% { transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 12px rgba(212, 175, 55, 0.35); }
+  50% { box-shadow: 0 0 30px rgba(212, 175, 55, 0.7); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes floatY {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes spinBall {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes scoreFly {
+  0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+  25% { opacity: 1; transform: translateY(0) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-46px) scale(1); }
+}
+@keyframes confettiFall {
+  0% { opacity: 1; transform: translateY(-10vh) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(105vh) rotate(720deg); }
+}
+@keyframes progressFill {
+  from { width: 0; }
+}
+
+.anim-fade-up { animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-fade-in { animation: fadeIn 0.4s ease both; }
+.anim-pop { animation: popIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-shake { animation: shakeX 0.5s ease both; }
+.anim-float { animation: floatY 3.5s ease-in-out infinite; }
+.anim-spin-slow { animation: spinBall 14s linear infinite; }
+.anim-score-fly { animation: scoreFly 1s ease-out both; }
+.anim-glow { animation: pulseGlow 2.4s ease-in-out infinite; }
+.anim-progress { animation: progressFill 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.gold-text {
+  background: linear-gradient(90deg, #b8860b, #f5d76e, #d4af37, #f5d76e, #b8860b);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 4s linear infinite;
+}
+
+.delay-1 { animation-delay: 0.08s; }
+.delay-2 { animation-delay: 0.16s; }
+.delay-3 { animation-delay: 0.24s; }
+
+/* ===== Pitch background pattern ===== */
+.pitch-bg {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(16, 94, 55, 0.5), transparent),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.014) 0 60px, transparent 60px 120px),
+    linear-gradient(180deg, #061a10 0%, #04140c 45%, #030f09 100%);
+}
+
+.card-surface {
+  background: linear-gradient(160deg, rgba(15, 51, 33, 0.75), rgba(6, 22, 14, 0.9));
+  border: 1px solid rgba(212, 175, 55, 0.18);
+  backdrop-filter: blur(8px);
+}
+
+.card-surface:hover {
+  border-color: rgba(212, 175, 55, 0.55);
+}
+
+/* ===== Confetti ===== */
+.confetti-piece {
+  position: fixed;
+  top: 0;
+  width: 9px;
+  height: 14px;
+  z-index: 60;
+  pointer-events: none;
+  animation: confettiFall linear both;
+}
+
+/* ===== Timer ring bar ===== */
+.timer-track {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+::selection {
+  background: rgba(212, 175, 55, 0.4);
+}
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: #04140c; }
+::-webkit-scrollbar-thumb { background: #1c4a30; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: #d4af37; }
+
+input:focus {
+  outline: none;
+  border-color: #d4af37 !important;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
+}
+
+button {
+  font-family: inherit;
+}

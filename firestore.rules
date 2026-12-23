@@ -1,0 +1,479 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===== Global Hardened Helpers =====
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 5 && code.matches('^[0-9]{5}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isRoomParticipant(roomData) {
+      return request.auth.uid == roomData.hostUid ||
+             (roomData.guestUid != null && request.auth.uid == roomData.guestUid);
+    }
+
+    function isValidRankForPoints(points, rankKey) {
+      return (rankKey == 'rookie' && points >= 0 && points <= 100) ||
+             (rankKey == 'pro' && points >= 101 && points <= 250) ||
+             (rankKey == 'captain' && points >= 251 && points <= 450) ||
+             (rankKey == 'legend' && points >= 451);
+    }
+
+    function isValidPlayer(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.uid == request.auth.uid &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 30 &&
+             data.points is int && data.points >= 0 && data.points <= 1000000 &&
+             data.rankKey is string && data.rankKey in ['rookie', 'pro', 'captain', 'legend'] &&
+             isValidRankForPoints(data.points, data.rankKey) &&
+             data.bestCareer is int && data.bestCareer >= 0 && data.bestCareer <= 100000 &&
+             data.bestBool is int && data.bestBool >= 0 && data.bestBool <= 100000 &&
+             data.bestNumbers is int && data.bestNumbers >= 0 && data.bestNumbers <= 100000 &&
+             (!('bestGuess' in data) || (data.bestGuess is int && data.bestGuess >= 0 && data.bestGuess <= 1000000)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSolved(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.userId == request.auth.uid &&
+             data.game is string && data.game in ['career', 'bool', 'numbers'] &&
+             data.questionId is int && data.questionId >= 1 && data.questionId <= 10000 &&
+             data.correct is bool &&
+             data.answeredAt is timestamp;
+    }
+
+    function isValidOptionalUid(val) {
+      return val == null || isValidId(val);
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() >= 1 && val.size() <= maxLen);
+    }
+
+    function isValidOptionalInt(val, minVal, maxVal) {
+      return val == null || (val is int && val >= minVal && val <= maxVal);
+    }
+
+    function isValidRoom(data) {
+      return isValidRoomCode(data.code) &&
+             data.mode is string && data.mode in ['guess', 'career', 'bool', 'numbers'] &&
+             data.status is string && data.status in ['waiting', 'selecting', 'playing', 'finished'] &&
+             isValidId(data.hostUid) &&
+             data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 30 &&
+             data.hostReady is bool &&
+             data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 1000 &&
+             data.hostProgress is int && data.hostProgress >= 0 && data.hostProgress <= 8 &&
+             data.hostDone is bool &&
+             isValidOptionalUid(data.guestUid) &&
+             (data.guestName == null || (data.guestName is string && data.guestName.size() >= 2 && data.guestName.size() <= 30)) &&
+             data.guestReady is bool &&
+             data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 1000 &&
+             data.guestProgress is int && data.guestProgress >= 0 && data.guestProgress <= 8 &&
+             data.guestDone is bool &&
+             isValidOptionalUid(data.turnUid) &&
+             isValidOptionalUid(data.winnerUid) &&
+             data.isDraw is bool &&
+             data.roundQuestionIds is list && data.roundQuestionIds.size() <= 8 &&
+             (data.mode == 'guess' ? data.roundQuestionIds.size() == 0 : (data.roundQuestionIds.size() == 8 && data.roundQuestionIds[0] is int)) &&
+             data.moveCount is int && data.moveCount >= 0 && data.moveCount <= 500 &&
+             (data.pendingKind == null || (data.pendingKind is string && data.pendingKind in ['question', 'guess'])) &&
+             isValidOptionalUid(data.pendingActorUid) &&
+             isValidOptionalString(data.pendingQuestionId, 80) &&
+             isValidOptionalInt(data.pendingGuessedPlayerId, 1, 1000) &&
+             isValidOptionalString(data.pendingLabel, 160) &&
+             isValidOptionalUid(data.lastMoveActorUid) &&
+             (data.lastMoveKind == null || (data.lastMoveKind is string && data.lastMoveKind in ['question', 'wrong_guess', 'win'])) &&
+             isValidOptionalString(data.lastMoveLabel, 160) &&
+             (data.lastMoveAnswer == null || data.lastMoveAnswer is bool) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidRoomSecret(data) {
+      return isValidId(data.ownerId) &&
+             data.ownerId == request.auth.uid &&
+             data.playerId is int && data.playerId >= 1 && data.playerId <= 1000 &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidRoomMove(data) {
+      return data.index is int && data.index >= 1 && data.index <= 500 &&
+             isValidId(data.hostUid) &&
+             isValidId(data.guestUid) &&
+             isValidId(data.actorUid) &&
+             isValidId(data.responderUid) &&
+             data.responderUid == request.auth.uid &&
+             data.actorUid != data.responderUid &&
+             data.kind is string && data.kind in ['question', 'wrong_guess', 'win'] &&
+             (!('questionId' in data) || isValidOptionalString(data.questionId, 80)) &&
+             (!('guessedPlayerId' in data) || isValidOptionalInt(data.guessedPlayerId, 1, 1000)) &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 160 &&
+             data.answer is bool &&
+             data.answeredAt is timestamp;
+    }
+
+    function isValidQuizFinish(data) {
+      return (data.hostDone && data.guestDone)
+        ? (
+            data.status == 'finished' &&
+            (
+              (data.hostScore > data.guestScore && data.winnerUid == data.hostUid && data.isDraw == false) ||
+              (data.guestScore > data.hostScore && data.winnerUid == data.guestUid && data.isDraw == false) ||
+              (data.hostScore == data.guestScore && data.winnerUid == null && data.isDraw == true)
+            )
+          )
+        : (data.status == 'playing' && data.winnerUid == null && data.isDraw == false);
+    }
+
+    // ===== Players Collection =====
+    match /players/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll(['uid', 'name', 'points', 'rankKey', 'bestCareer', 'bestBool', 'bestNumbers', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'name', 'points', 'rankKey', 'bestCareer', 'bestBool', 'bestNumbers', 'bestGuess', 'createdAt', 'updatedAt']) &&
+        isValidPlayer(incoming()) &&
+        incoming().points == 0 &&
+        incoming().rankKey == 'rookie' &&
+        incoming().bestCareer == 0 &&
+        incoming().bestBool == 0 &&
+        incoming().bestNumbers == 0 &&
+        (!('bestGuess' in incoming()) || incoming().bestGuess == 0) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidPlayer(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Rename player profile
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+          // Action 2: Record quiz answer (+0/+10), lifeline spend (-15), streak bonus (+25), or Guess/Online-1v1 win (+50) and/or update best scores
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['points', 'rankKey', 'bestCareer', 'bestBool', 'bestNumbers', 'bestGuess', 'updatedAt']) &&
+            (
+              incoming().points - existing().points == -15 ||
+              incoming().points - existing().points == 0 ||
+              incoming().points - existing().points == 10 ||
+              incoming().points - existing().points == 25 ||
+              incoming().points - existing().points == 50
+            ) &&
+            incoming().bestCareer >= existing().bestCareer &&
+            incoming().bestBool >= existing().bestBool &&
+            incoming().bestNumbers >= existing().bestNumbers &&
+            (!('bestGuess' in existing()) || !('bestGuess' in incoming()) || incoming().bestGuess >= existing().bestGuess)
+          )
+        );
+
+      allow delete: if false;
+
+      // ===== Solved Questions Subcollection (Master Gate) =====
+      match /solved/{questionKey} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(questionKey) &&
+          request.auth.uid == userId &&
+          exists(/databases/$(database)/documents/players/$(userId));
+
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(questionKey) &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll(['userId', 'game', 'questionId', 'correct', 'answeredAt']) &&
+          incoming().keys().hasOnly(['userId', 'game', 'questionId', 'correct', 'answeredAt']) &&
+          isValidSolved(incoming()) &&
+          incoming().userId == userId &&
+          questionKey == incoming().game + '_' + string(incoming().questionId) &&
+          incoming().answeredAt == request.time &&
+          exists(/databases/$(database)/documents/players/$(userId)) &&
+          getAfter(/databases/$(database)/documents/players/$(userId)).data.updatedAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(questionKey) &&
+          request.auth.uid == userId &&
+          exists(/databases/$(database)/documents/players/$(userId));
+      }
+    }
+
+    // ===== Online 1v1 Rooms =====
+    match /rooms/{roomCode} {
+      allow get: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        (!exists(/databases/$(database)/documents/rooms/$(roomCode)) ||
+         existing().status == 'waiting' ||
+         isRoomParticipant(existing()));
+
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidRoomCode(roomCode) &&
+        incoming().keys().hasAll([
+          'code', 'mode', 'status',
+          'hostUid', 'hostName', 'hostReady', 'hostScore', 'hostProgress', 'hostDone',
+          'guestUid', 'guestName', 'guestReady', 'guestScore', 'guestProgress', 'guestDone',
+          'turnUid', 'winnerUid', 'isDraw', 'roundQuestionIds', 'moveCount',
+          'pendingKind', 'pendingActorUid', 'pendingQuestionId', 'pendingGuessedPlayerId', 'pendingLabel',
+          'lastMoveActorUid', 'lastMoveKind', 'lastMoveLabel', 'lastMoveAnswer',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'code', 'mode', 'status',
+          'hostUid', 'hostName', 'hostReady', 'hostScore', 'hostProgress', 'hostDone',
+          'guestUid', 'guestName', 'guestReady', 'guestScore', 'guestProgress', 'guestDone',
+          'turnUid', 'winnerUid', 'isDraw', 'roundQuestionIds', 'moveCount',
+          'pendingKind', 'pendingActorUid', 'pendingQuestionId', 'pendingGuessedPlayerId', 'pendingLabel',
+          'lastMoveActorUid', 'lastMoveKind', 'lastMoveLabel', 'lastMoveAnswer',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidRoom(incoming()) &&
+        incoming().code == roomCode &&
+        incoming().status == 'waiting' &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().hostReady == false &&
+        incoming().hostScore == 0 &&
+        incoming().hostProgress == 0 &&
+        incoming().hostDone == false &&
+        incoming().guestUid == null &&
+        incoming().guestName == null &&
+        incoming().guestReady == false &&
+        incoming().guestScore == 0 &&
+        incoming().guestProgress == 0 &&
+        incoming().guestDone == false &&
+        incoming().turnUid == null &&
+        incoming().winnerUid == null &&
+        incoming().isDraw == false &&
+        incoming().moveCount == 0 &&
+        incoming().pendingKind == null &&
+        incoming().lastMoveKind == null &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidRoomCode(roomCode) &&
+        isValidRoom(incoming()) &&
+        incoming().code == existing().code &&
+        incoming().mode == existing().mode &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().hostName == existing().hostName &&
+        incoming().roundQuestionIds == existing().roundQuestionIds &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier A: Guest joining a waiting room
+          (
+            existing().status == 'waiting' &&
+            existing().guestUid == null &&
+            request.auth.uid != existing().hostUid &&
+            incoming().guestUid == request.auth.uid &&
+            incoming().guestName is string &&
+            incoming().status == (existing().mode == 'guess' ? 'selecting' : 'playing') &&
+            incoming().turnUid == (existing().mode == 'guess' ? existing().hostUid : null) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestName', 'status', 'turnUid', 'updatedAt'])
+          ) ||
+          // Tier B: Host or Guest updating selection readiness in guess mode
+          (
+            isRoomParticipant(existing()) &&
+            incoming().guestUid == existing().guestUid &&
+            incoming().guestName == existing().guestName &&
+            existing().status == 'selecting' &&
+            incoming().status == ((incoming().hostReady && incoming().guestReady) ? 'playing' : 'selecting') &&
+            incoming().turnUid == ((incoming().hostReady && incoming().guestReady) ? existing().hostUid : existing().turnUid) &&
+            (
+              (request.auth.uid == existing().hostUid &&
+                incoming().hostReady == true &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['hostReady', 'status', 'turnUid', 'updatedAt'])) ||
+              (request.auth.uid == existing().guestUid &&
+                incoming().guestReady == true &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['guestReady', 'status', 'turnUid', 'updatedAt']))
+            )
+          ) ||
+          // Tier C: Guess mode turn actions (submit pending action / reply & resolve)
+          (
+            isRoomParticipant(existing()) &&
+            existing().mode == 'guess' &&
+            existing().status == 'playing' &&
+            incoming().guestUid == existing().guestUid &&
+            incoming().guestName == existing().guestName &&
+            (
+              // C1: Active player submits question or direct guess
+              (
+                existing().pendingKind == null &&
+                existing().turnUid == request.auth.uid &&
+                incoming().pendingKind in ['question', 'guess'] &&
+                incoming().pendingActorUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'pendingKind', 'pendingActorUid', 'pendingQuestionId', 'pendingGuessedPlayerId', 'pendingLabel', 'updatedAt'
+                ])
+              ) ||
+              // C2: Opponent automatically evaluates & resolves the pending action
+              (
+                existing().pendingKind in ['question', 'guess'] &&
+                existing().pendingActorUid != request.auth.uid &&
+                incoming().pendingKind == null &&
+                incoming().pendingActorUid == null &&
+                incoming().pendingQuestionId == null &&
+                incoming().pendingGuessedPlayerId == null &&
+                incoming().pendingLabel == null &&
+                incoming().moveCount == existing().moveCount + 1 &&
+                (
+                  (incoming().status == 'playing' && incoming().winnerUid == null && incoming().turnUid == request.auth.uid) ||
+                  (incoming().status == 'finished' && incoming().winnerUid == existing().pendingActorUid && incoming().lastMoveKind == 'win')
+                ) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'pendingKind', 'pendingActorUid', 'pendingQuestionId', 'pendingGuessedPlayerId', 'pendingLabel',
+                  'moveCount', 'turnUid', 'status', 'winnerUid',
+                  'lastMoveActorUid', 'lastMoveKind', 'lastMoveLabel', 'lastMoveAnswer', 'updatedAt'
+                ])
+              )
+            )
+          ) ||
+          // Tier D: Quiz mode progress & finish updates (host edits host*, guest edits guest*)
+          (
+            isRoomParticipant(existing()) &&
+            existing().mode in ['career', 'bool', 'numbers'] &&
+            existing().status == 'playing' &&
+            incoming().guestUid == existing().guestUid &&
+            incoming().guestName == existing().guestName &&
+            isValidQuizFinish(incoming()) &&
+            (
+              (
+                request.auth.uid == existing().hostUid &&
+                incoming().hostProgress >= existing().hostProgress &&
+                incoming().hostScore >= existing().hostScore &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'hostScore', 'hostProgress', 'hostDone', 'status', 'winnerUid', 'isDraw', 'updatedAt'
+                ])
+              ) ||
+              (
+                request.auth.uid == existing().guestUid &&
+                incoming().guestProgress >= existing().guestProgress &&
+                incoming().guestScore >= existing().guestScore &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'guestScore', 'guestProgress', 'guestDone', 'status', 'winnerUid', 'isDraw', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerified() &&
+        isValidRoomCode(roomCode) &&
+        request.auth.uid == existing().hostUid &&
+        existing().status == 'waiting';
+
+      // ===== Secret Player Selections (Private until room finishes) =====
+      match /secrets/{ownerId} {
+        allow get: if isSignedIn() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(ownerId) &&
+          exists(/databases/$(database)/documents/rooms/$(roomCode)) &&
+          (
+            request.auth.uid == ownerId ||
+            (
+              isRoomParticipant(get(/databases/$(database)/documents/rooms/$(roomCode)).data) &&
+              get(/databases/$(database)/documents/rooms/$(roomCode)).data.status == 'finished'
+            )
+          );
+
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(ownerId) &&
+          request.auth.uid == ownerId &&
+          exists(/databases/$(database)/documents/rooms/$(roomCode)) &&
+          isRoomParticipant(get(/databases/$(database)/documents/rooms/$(roomCode)).data) &&
+          get(/databases/$(database)/documents/rooms/$(roomCode)).data.mode == 'guess' &&
+          get(/databases/$(database)/documents/rooms/$(roomCode)).data.status in ['waiting', 'selecting'] &&
+          incoming().keys().hasAll(['ownerId', 'playerId', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'playerId', 'updatedAt']) &&
+          isValidRoomSecret(incoming()) &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerified() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(ownerId) &&
+          request.auth.uid == ownerId &&
+          exists(/databases/$(database)/documents/rooms/$(roomCode)) &&
+          isRoomParticipant(get(/databases/$(database)/documents/rooms/$(roomCode)).data) &&
+          get(/databases/$(database)/documents/rooms/$(roomCode)).data.mode == 'guess' &&
+          get(/databases/$(database)/documents/rooms/$(roomCode)).data.status in ['waiting', 'selecting'] &&
+          incoming().keys().hasOnly(['ownerId', 'playerId', 'updatedAt']) &&
+          isValidRoomSecret(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      // ===== Move History Subcollection (Master Gate + Secure List) =====
+      match /moves/{moveId} {
+        allow get: if isSignedIn() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(moveId) &&
+          exists(/databases/$(database)/documents/rooms/$(roomCode)) &&
+          isRoomParticipant(get(/databases/$(database)/documents/rooms/$(roomCode)).data);
+
+        allow list: if isSignedIn() &&
+          (resource.data.hostUid == request.auth.uid || resource.data.guestUid == request.auth.uid);
+
+        allow create: if isVerified() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(moveId) &&
+          exists(/databases/$(database)/documents/rooms/$(roomCode)) &&
+          isRoomParticipant(get(/databases/$(database)/documents/rooms/$(roomCode)).data) &&
+          incoming().keys().hasAll(['index', 'hostUid', 'guestUid', 'actorUid', 'responderUid', 'kind', 'label', 'answer', 'answeredAt']) &&
+          incoming().keys().hasOnly(['index', 'hostUid', 'guestUid', 'actorUid', 'responderUid', 'kind', 'questionId', 'guessedPlayerId', 'label', 'answer', 'answeredAt']) &&
+          isValidRoomMove(incoming()) &&
+          incoming().hostUid == get(/databases/$(database)/documents/rooms/$(roomCode)).data.hostUid &&
+          incoming().guestUid == get(/databases/$(database)/documents/rooms/$(roomCode)).data.guestUid &&
+          moveId == 'move_' + string(incoming().index) &&
+          incoming().answeredAt == request.time &&
+          getAfter(/databases/$(database)/documents/rooms/$(roomCode)).data.updatedAt == request.time &&
+          getAfter(/databases/$(database)/documents/rooms/$(roomCode)).data.moveCount == incoming().index;
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

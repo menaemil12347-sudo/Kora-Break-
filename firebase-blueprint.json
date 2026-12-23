@@ -1,0 +1,422 @@
+{
+  "entities": {
+    "Player": {
+      "title": "Player",
+      "description": "Player profile storing display name, total points, current rank, and per-game best scores.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Player display name shown in the game.",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "points": {
+          "type": "integer",
+          "description": "Total accumulated score (+10 per correct quiz answer, +25 per 5-answer streak bonus, +50 per Guess/Online-1v1 win, -15 per quiz lifeline used)."
+        },
+        "rankKey": {
+          "type": "string",
+          "description": "Current rank key derived from total points.",
+          "enum": ["rookie", "pro", "captain", "legend"]
+        },
+        "bestCareer": {
+          "type": "integer",
+          "description": "Highest score achieved in a single Career round."
+        },
+        "bestBool": {
+          "type": "integer",
+          "description": "Highest score achieved in a single True/False round."
+        },
+        "bestNumbers": {
+          "type": "integer",
+          "description": "Highest score achieved in a single Numbers & Trophies round."
+        },
+        "bestGuess": {
+          "type": "integer",
+          "description": "Total bonus points accumulated from winning Guess the Opponent matches (50 per win)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the player profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the player profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "points",
+        "rankKey",
+        "bestCareer",
+        "bestBool",
+        "bestNumbers",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SolvedQuestion": {
+      "title": "SolvedQuestion",
+      "description": "Record of a question already answered by the player so it is never repeated.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player who answered this question.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "game": {
+          "type": "string",
+          "description": "Game mode identifier.",
+          "enum": ["career", "bool", "numbers"]
+        },
+        "questionId": {
+          "type": "integer",
+          "description": "Numeric identifier of the question within its game mode."
+        },
+        "correct": {
+          "type": "boolean",
+          "description": "Whether the player answered the question correctly."
+        },
+        "answeredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the question was answered."
+        }
+      },
+      "required": [
+        "userId",
+        "game",
+        "questionId",
+        "correct",
+        "answeredAt"
+      ]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Online 1v1 game room synchronized in real time via Firestore.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Unique 5-digit numeric room invite code.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{5}$"
+        },
+        "mode": {
+          "type": "string",
+          "description": "Game mode played in the room.",
+          "enum": ["guess", "career", "bool", "numbers"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle phase of the room.",
+          "enum": ["waiting", "selecting", "playing", "finished"]
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "UID of the room creator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the host.",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "hostReady": {
+          "type": "boolean",
+          "description": "Whether the host locked in a secret player."
+        },
+        "hostScore": {
+          "type": "integer",
+          "description": "Host current quiz score."
+        },
+        "hostProgress": {
+          "type": "integer",
+          "description": "Number of quiz questions answered by the host."
+        },
+        "hostDone": {
+          "type": "boolean",
+          "description": "Whether the host finished the quiz round."
+        },
+        "guestUid": {
+          "type": "string",
+          "description": "UID of the joining player, or null before someone joins."
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Display name of the joining player, or null before someone joins."
+        },
+        "guestReady": {
+          "type": "boolean",
+          "description": "Whether the guest locked in a secret player."
+        },
+        "guestScore": {
+          "type": "integer",
+          "description": "Guest current quiz score."
+        },
+        "guestProgress": {
+          "type": "integer",
+          "description": "Number of quiz questions answered by the guest."
+        },
+        "guestDone": {
+          "type": "boolean",
+          "description": "Whether the guest finished the quiz round."
+        },
+        "turnUid": {
+          "type": "string",
+          "description": "UID of the player whose turn it is in guess mode."
+        },
+        "winnerUid": {
+          "type": "string",
+          "description": "UID of the match winner, or null if unfinished/draw."
+        },
+        "isDraw": {
+          "type": "boolean",
+          "description": "True when a quiz match ended in a tie."
+        },
+        "roundQuestionIds": {
+          "type": "array",
+          "description": "Fixed list of 8 question IDs for quiz rooms (empty for guess mode)."
+        },
+        "moveCount": {
+          "type": "integer",
+          "description": "Total resolved moves in guess mode."
+        },
+        "pendingKind": {
+          "type": "string",
+          "description": "Pending guess-mode action awaiting automatic reply from opponent."
+        },
+        "pendingActorUid": {
+          "type": "string",
+          "description": "UID of the player who submitted the pending action."
+        },
+        "pendingQuestionId": {
+          "type": "string",
+          "description": "ID of the pending deductive question."
+        },
+        "pendingGuessedPlayerId": {
+          "type": "integer",
+          "description": "ID of the player guessed directly."
+        },
+        "pendingLabel": {
+          "type": "string",
+          "description": "Human-readable Arabic label of the pending action.",
+          "maxLength": 160
+        },
+        "lastMoveActorUid": {
+          "type": "string",
+          "description": "UID of the player who made the last resolved move."
+        },
+        "lastMoveKind": {
+          "type": "string",
+          "description": "Type of the last resolved move.",
+          "enum": ["question", "wrong_guess", "win"]
+        },
+        "lastMoveLabel": {
+          "type": "string",
+          "description": "Display text for the last resolved move.",
+          "maxLength": 160
+        },
+        "lastMoveAnswer": {
+          "type": "boolean",
+          "description": "Yes/No answer for the last resolved question."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was last updated."
+        }
+      },
+      "required": [
+        "code",
+        "mode",
+        "status",
+        "hostUid",
+        "hostName",
+        "hostReady",
+        "hostScore",
+        "hostProgress",
+        "hostDone",
+        "guestUid",
+        "guestName",
+        "guestReady",
+        "guestScore",
+        "guestProgress",
+        "guestDone",
+        "turnUid",
+        "winnerUid",
+        "isDraw",
+        "roundQuestionIds",
+        "moveCount",
+        "pendingKind",
+        "pendingActorUid",
+        "pendingQuestionId",
+        "pendingGuessedPlayerId",
+        "pendingLabel",
+        "lastMoveActorUid",
+        "lastMoveKind",
+        "lastMoveLabel",
+        "lastMoveAnswer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomSecret": {
+      "title": "RoomSecret",
+      "description": "Private secret player selection in an online guess room; unreadable by the opponent until the room finishes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the player who chose this secret.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "integer",
+          "description": "Numeric ID of the chosen football player from famousPlayers."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the secret was locked."
+        }
+      },
+      "required": ["ownerId", "playerId", "updatedAt"]
+    },
+    "RoomMove": {
+      "title": "RoomMove",
+      "description": "Resolved deductive question or direct guess entry inside an online guess room.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "1-based sequential move index."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Room host UID for secure list queries.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestUid": {
+          "type": "string",
+          "description": "Room guest UID for secure list queries.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "UID of the player who asked or guessed.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "responderUid": {
+          "type": "string",
+          "description": "UID of the opponent whose client evaluated and wrote the reply.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Type of move.",
+          "enum": ["question", "wrong_guess", "win"]
+        },
+        "questionId": {
+          "type": "string",
+          "description": "Deductive question ID when kind is question."
+        },
+        "guessedPlayerId": {
+          "type": "integer",
+          "description": "Guessed player ID when kind is wrong_guess or win."
+        },
+        "label": {
+          "type": "string",
+          "description": "Arabic description of the question or guess.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "answer": {
+          "type": "boolean",
+          "description": "Automatic yes/no result."
+        },
+        "answeredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the move was resolved."
+        }
+      },
+      "required": [
+        "index",
+        "hostUid",
+        "guestUid",
+        "actorUid",
+        "responderUid",
+        "kind",
+        "label",
+        "answer",
+        "answeredAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": {
+        "$ref": "#/entities/Player"
+      },
+      "description": "Private player profile containing name, points, rank, and best scores. Accessible only to the owning user."
+    },
+    "/players/{userId}/solved/{questionKey}": {
+      "schema": {
+        "$ref": "#/entities/SolvedQuestion"
+      },
+      "description": "Subcollection of answered questions per player to prevent repetition. Document ID is formatted as {game}_{questionId}."
+    },
+    "/rooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/Room"
+      },
+      "description": "Online 1v1 room identified by a 5-digit numeric code."
+    },
+    "/rooms/{roomCode}/secrets/{ownerId}": {
+      "schema": {
+        "$ref": "#/entities/RoomSecret"
+      },
+      "description": "Private secret player selection per participant in a guess room, hidden from the opponent until status is finished."
+    },
+    "/rooms/{roomCode}/moves/{moveId}": {
+      "schema": {
+        "$ref": "#/entities/RoomMove"
+      },
+      "description": "Resolved move log for an online guess room, readable only by the two room participants."
+    }
+  }
+}
