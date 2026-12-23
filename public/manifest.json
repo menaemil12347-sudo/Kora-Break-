@@ -1,0 +1,36 @@
+{
+  "id": "/",
+  "name": "Kora Break",
+  "short_name": "Kora Break",
+  "description": "كورة بريك - تحديات كرة قدم تفاعلية: خمن اللاعب من مسيرته، صح أم خطأ، تحدي الأرقام، تخمين لاعب الخصم، وغرف أونلاين 1 ضد 1.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "ar",
+  "dir": "rtl",
+  "background_color": "#04140c",
+  "theme_color": "#04140c",
+  "categories": ["games", "sports", "entertainment"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

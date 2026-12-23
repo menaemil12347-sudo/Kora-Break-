@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { famousPlayers } from '@/data/players';
 import { boolQuestions, careerQuestions, numbersQuestions } from '@/data/questions';
+import { PWAInstallButton } from '@/components/PWAInstallButton';
 import {
   GUESS_WIN_POINTS,
   POINTS_PER_CORRECT,
@@ -109,6 +110,9 @@ export function Home({
         <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold-500/30 bg-gold-500/10 px-4 py-1.5 text-sm text-gold-300">
           <Zap className="h-4 w-4" /> كل إجابة صحيحة = {POINTS_PER_CORRECT.toLocaleString('ar-EG')} نقط ثابتة
         </p>
+        <div className="mt-4 flex justify-center">
+          <PWAInstallButton />
+        </div>
       </header>
 
       {/* Online 1v1 Rooms Bar */}

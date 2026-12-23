@@ -4,6 +4,8 @@ import { LogIn } from 'lucide-react';
 import { Home } from '@/components/Home';
 import { OnlineRoomModal, type RoomModalTab } from '@/components/OnlineRoomModal';
 import { OnlineRoomScreen } from '@/components/OnlineRoomScreen';
+import { OfflineIndicator } from '@/components/OfflineIndicator';
+import { PWAInstallButton } from '@/components/PWAInstallButton';
 import { ProgressCard } from '@/components/RankBadge';
 import { SoundToggle } from '@/components/SoundToggle';
 import { CareerGame } from '@/games/CareerGame';
@@ -420,8 +422,12 @@ function App() {
               {submitting ? 'جاري تسجيل الدخول...' : 'تسجيل الدخول بحساب Google'}
             </button>
             {authError && <p className="text-sm font-bold text-red-300 anim-shake">{authError}</p>}
+            <div className="flex justify-center pt-1">
+              <PWAInstallButton />
+            </div>
           </div>
         </div>
+        <OfflineIndicator />
       </main>
     );
   }
@@ -480,6 +486,7 @@ function App() {
   return (
     <main className="pitch-bg min-h-screen">
       <SoundToggle />
+      <OfflineIndicator />
       {saveError && (
         <div className="mx-auto max-w-5xl px-4 pt-4">
           <div className="rounded-2xl border border-red-400/40 bg-red-500/15 px-4 py-2.5 text-center text-sm font-bold text-red-200">
